@@ -1,0 +1,10 @@
+[package]
+name = "l2-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+bevy = { workspace = true, features = ["multi_threaded"] }
+l2-scene.workspace = true

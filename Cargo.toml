@@ -1,0 +1,20 @@
+[workspace]
+members = ["apps/client", "apps/editor/host", "apps/editor/ui", "crates/l2-scene"]
+default-members = ["apps/client"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.97.1"
+version = "0.1.0"
+
+[workspace.dependencies]
+l2-scene = { path = "crates/l2-scene" }
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std", "default_app", "bevy_winit", "bevy_pbr", "bevy_core_pipeline",
+    "bevy_render", "bevy_light", "bevy_camera", "bevy_mesh", "bevy_image",
+    "bevy_window", "custom_cursor", "bevy_color", "bevy_shader", "bevy_material", "webgpu",
+] }
+
+[profile.dev]
+debug = 0
