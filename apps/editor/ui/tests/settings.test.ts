@@ -7,7 +7,9 @@ test("v1 settings survive reassignment, including moving F8", () => {
   const keys = decode(original)!;
   assert.equal(assigned(keys, "F8"), "rotate");
   assert.equal(assigned(keys, ""), undefined);
-  assert.equal(encode(keys), original);
+  assert.equal(keys.focus, "F2");
+  assert.equal(encode(keys), original + "layout=\nfocus=F2\n");
+  assert.equal(decode(original.replace("rotate=F8", "rotate=F2"))!.focus, "");
   assert.deepEqual(decode(encode(defaults)), defaults);
 });
 
@@ -27,4 +29,29 @@ test("physical key mapping ignores auto-repeat and composition", () => {
   assert.equal(chord({ ...e, isComposing: true }), "");
   assert.equal(chord({ code: "Digit5", metaKey: true }), "Super+5");
   assert.equal(chord({ code: "AltLeft" }), "");
+});
+
+import { readFileSync } from "node:fs";
+import { matches, parseWorkspace } from "../src/api.ts";
+import { layout } from "../src/layout.ts";
+
+test("workspace accepts the exact host payload, validates version, kinds and ids", () => {
+  const data = parseWorkspace(JSON.parse(readFileSync(new URL("../../protocol/workspace-v1.json", import.meta.url), "utf8")));
+  assert.deepEqual(data.items.filter(i => matches(i, "material", " КУБ ")).map(i => i.id), ["cube-color"]);
+  for (const changed of [null, { ...data, version: 2 }, { ...data, mode: "write" },
+    { ...data, items: [] }, { ...data, items: [...data.items, data.items[0]] },
+    { ...data, items: [...data.items, { id: "x", name: "x", kind: "__proto__" }] }]) {
+    assert.throws(() => parseWorkspace(changed));
+  }
+});
+
+test("layout respects the viewport, handles invalid preferences and tiny screens", () => {
+  assert.deepEqual(layout({}, 1440, 900), { left: 258, right: 326, bottom: 216 });
+  assert.deepEqual(layout({left: NaN, right: -1}, 1440, 900), layout({}, 1440, 900));
+  assert.deepEqual(layout({}, 320, 280), {left: 0, right: 0, bottom: 0});
+  for (const width of [600, 900, 1200, 1920]) {
+    const current = layout({left: 9999, right: 9999, bottom: 9999}, width, 640);
+    assert.ok(width - current.left - current.right >= 260);
+    assert.ok(current.bottom <= 352);
+  }
 });

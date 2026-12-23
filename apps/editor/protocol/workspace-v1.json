@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "preview",
+  "scene": "sample",
+  "items": [
+    {
+      "id": "cube",
+      "kind": "model",
+      "name": "Куб"
+    },
+    {
+      "id": "ground",
+      "kind": "model",
+      "name": "Площадка"
+    },
+    {
+      "id": "cube-color",
+      "kind": "material",
+      "name": "Материал куба"
+    },
+    {
+      "id": "ground-color",
+      "kind": "material",
+      "name": "Материал площадки"
+    },
+    {
+      "id": "sun",
+      "kind": "light",
+      "name": "Направленный свет"
+    },
+    {
+      "id": "camera",
+      "kind": "camera",
+      "name": "Камера"
+    }
+  ]
+}

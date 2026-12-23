@@ -10,6 +10,16 @@ use std::{
 const ADDRESS: &str = "127.0.0.1:8038";
 const INDEX: &str = include_str!("../web/index.html");
 
+const WORKSPACE: &str = include_str!("../../protocol/workspace-v1.json");
+
+fn embedded(path: &str) -> Option<(&'static str, &'static str)> {
+    match path {
+        "/" => Some((INDEX, "text/html; charset=utf-8")),
+        "/api/v1/workspace" => Some((WORKSPACE, "application/json; charset=utf-8")),
+        _ => None,
+    }
+}
+
 const CSS_URL: &str = "/assets/styles/workspace.css";
 const CSS_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -55,19 +65,15 @@ fn respond(mut stream: TcpStream, root: &Path) -> io::Result<()> {
         }
     }
     let path = if host_ok { path } else { "" };
-    let (status, mime, length, mut data): (_, _, u64, Box<dyn Read>) = if path == "/" {
-        (
-            "200 OK",
-            "text/html; charset=utf-8",
-            INDEX.len() as u64,
-            Box::new(INDEX.as_bytes()),
-        )
-    } else if let Some((name, mime)) = asset(path) {
-        let file = fs::File::open(root.join(name))?;
-        ("200 OK", mime, file.metadata()?.len(), Box::new(file))
-    } else {
-        ("404 Not Found", "text/plain", 0, Box::new(io::empty()))
-    };
+    let (status, mime, length, mut data): (_, _, u64, Box<dyn Read>) =
+        if let Some((body, mime)) = embedded(path) {
+            ("200 OK", mime, body.len() as u64, Box::new(body.as_bytes()))
+        } else if let Some((name, mime)) = asset(path) {
+            let file = fs::File::open(root.join(name))?;
+            ("200 OK", mime, file.metadata()?.len(), Box::new(file))
+        } else {
+            ("404 Not Found", "text/plain", 0, Box::new(io::empty()))
+        };
     write!(
         stream,
         "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
@@ -98,6 +104,9 @@ fn bundle_excludes_author_data() {
     assert_eq!(asset("/ui.js").unwrap().1, "text/javascript");
     assert_eq!(asset(CSS_URL).unwrap().0, CSS_PATH);
     for path in [
+        "/api/v1/workspace/../project.json",
+        "/api/v1/workspace?path=content",
+        "/api/v2/workspace",
         "/assets/styles/other.css",
         "/assets/styles/../Cargo.toml",
         "/content/map",
@@ -107,6 +116,15 @@ fn bundle_excludes_author_data() {
         "/ui.js.map",
         "/node_modules/react/index.js",
     ] {
-        assert!(asset(path).is_none());
+        assert!(asset(path).is_none() && embedded(path).is_none());
     }
+}
+
+#[test]
+fn workspace_is_an_embedded_preview_only() {
+    let (body, mime) = embedded("/api/v1/workspace").unwrap();
+    assert_eq!(mime, "application/json; charset=utf-8");
+    assert_eq!(body, WORKSPACE);
+    assert!(!body.contains("content/"));
+    assert!(asset("/api/v1/workspace").is_none());
 }
