@@ -18,3 +18,25 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 
 [profile.dev]
 debug = 0
+incremental = false
+
+[profile.web-dev]
+inherits = "dev"
+opt-level = 1
+debug-assertions = false
+strip = "symbols"
+
+# Preserve target_features until wasm-bindgen has read the final modules.
+[profile.web-dev.package.l2-editor-ui]
+strip = "debuginfo"
+
+[profile.web-dev.package.l2-client]
+strip = "debuginfo"
+
+[profile.release]
+strip = "debuginfo"
+lto = "thin"
+
+[profile.diagnostics]
+inherits = "dev"
+debug = "line-tables-only"

@@ -1,2 +1,13 @@
 [target.wasm32-unknown-unknown]
 rustflags = ['--cfg', 'getrandom_backend="wasm_js"']
+
+# MSVC emits PDBs even with debug = 0. See README for the diagnostics override.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/DEBUG:NONE"]
+
+[alias]
+web-editor = "build --locked --profile web-dev --target wasm32-unknown-unknown -p l2-editor-ui"
+web-client = "build --locked --profile web-dev --target wasm32-unknown-unknown -p l2-client"
+cache-native = "clean --dry-run --profile dev"
+cache-web-host = "clean --dry-run --profile web-dev"
+cache-web = "clean --dry-run --profile web-dev --target-dir target/wasm32-unknown-unknown"

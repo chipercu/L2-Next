@@ -21,12 +21,13 @@ cargo run --locked -p l2-editor-ui
 Нужны цель wasm32-unknown-unknown, wasm-bindgen CLI версии 0.2.130 из Cargo.lock и браузер с WebGPU. Из корня проекта выполнить в PowerShell.
 
 ~~~powershell
-cargo build --locked --target wasm32-unknown-unknown -p l2-editor-ui
-wasm-bindgen --target web --out-dir target/editor-web --out-name editor target/wasm32-unknown-unknown/debug/l2-editor-ui.wasm
+cargo web-editor
+wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir target/editor-web --out-name editor target/wasm32-unknown-unknown/web-dev/l2-editor-ui.wasm
+cargo test --locked -p l2-editor --test web_bundle -- --ignored --nocapture
 cargo run --locked -p l2-editor -- --web
 ~~~
 
-Открыть [локальный редактор](http://127.0.0.1:8038/). Остановка сервера через Ctrl+C. После изменения UI повторить сборку и упаковку. Сервер разработки на loopback отдаёт оболочку, JS, WASM и один файл стилей редактора. Документы проекта не подключены. Отладочный WASM большой, при первом открытии дождитесь сцены.
+Открыть [локальный редактор](http://127.0.0.1:8038/). Остановка сервера через Ctrl+C. После изменения UI повторить сборку и упаковку. Сервер разработки на loopback отдаёт оболочку, JS, WASM и один файл стилей редактора. Документы проекта не подключены. При первом открытии дождитесь загрузки сцены.
 
 В панели Inspector перетащите число Position X. Rotate +30 поворачивает объект, Teal / Amber переключает цвет, Reset возвращает начальную позу и цвет. Все изменения временные.
 
@@ -44,14 +45,18 @@ cargo run --locked -p l2-editor -- --web
 
 Привязки сохраняются сразу. В браузере они относятся к текущему профилю и адресу сайта (localStorage, ключ l2-next.shortcuts.v1). На Windows при нативном запуске — к файлу L2Next/shortcuts-v1.txt в LOCALAPPDATA. Это настройки рабочего места, в Content и игровой выпуск они не входят.
 
+## Размер сборки
+
+[Профили и очистка кэша](docs/BUILD_CACHE.md). Команды cargo cache-native, cargo cache-web-host и cargo cache-web только показывают объём. Для WASM используйте профиль web-dev во всех конфигурациях запуска.
+
 ## Проверки
 
 ```powershell
 cargo fmt --all -- --check
 cargo check --locked --workspace --all-targets
 cargo test --locked --workspace
-cargo check --locked -p l2-client --target wasm32-unknown-unknown
-cargo check --locked -p l2-editor-ui --target wasm32-unknown-unknown
+cargo check --locked --profile web-dev -p l2-client --target wasm32-unknown-unknown
+cargo check --locked --profile web-dev -p l2-editor-ui --target wasm32-unknown-unknown
 ```
 
 rustup выбирает версию из rust-toolchain.toml. Для нативных сборок Windows в IDEA и оболочке использовать один путь к rustc.exe. Проверка WASM не создаёт готовый сайт. Оболочка Web для игры, упаковка Android, редактор карт, импорт и сетевой клиент ещё не реализованы.
