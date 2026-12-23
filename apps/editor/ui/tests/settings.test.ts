@@ -32,7 +32,7 @@ test("physical key mapping ignores auto-repeat and composition", () => {
 });
 
 import { readFileSync } from "node:fs";
-import { matches, parseWorkspace } from "../src/api.ts";
+import { matches, parseWorkspace, parseLibrary } from "../src/api.ts";
 import { layout } from "../src/layout.ts";
 
 test("workspace accepts the exact host payload, validates version, kinds and ids", () => {
@@ -54,4 +54,15 @@ test("layout respects the viewport, handles invalid preferences and tiny screens
     assert.ok(width - current.left - current.right >= 260);
     assert.ok(current.bottom <= 352);
   }
+});
+
+test("library models have independent identities and validated preview statistics", () => {
+  const model = { id: "cube", name: "Box", path: "models/a.glb", bytes: 128, modified: false,
+    vertices: 4, triangles: 2, sections: 1 };
+  const parse = (...models: unknown[]) => parseLibrary({ version: 1, models });
+  assert.deepEqual(parse(), []);
+  assert.equal(parse(model)[0].id, "library:cube");
+  assert.throws(() => parse(model, model));
+  assert.throws(() => parse({ ...model, id: "../asset" }));
+  assert.throws(() => parse({ ...model, triangles: 0 }));
 });

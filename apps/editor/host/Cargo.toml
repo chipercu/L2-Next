@@ -4,3 +4,9 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+gltf = { version = "=1.4.1", default-features = false, features = ["utils"] }
+blake3 = "=1.8.9"

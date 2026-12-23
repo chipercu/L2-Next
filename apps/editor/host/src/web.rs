@@ -36,7 +36,11 @@ fn asset(path: &str) -> Option<(&str, &str)> {
     }
 }
 
-fn respond(mut stream: TcpStream, root: &Path) -> io::Result<()> {
+fn respond(
+    mut stream: TcpStream,
+    root: &Path,
+    library: &l2_editor::library::Library,
+) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_write_timeout(Some(Duration::from_secs(15)))?;
     let mut reader = BufReader::with_capacity(8192, &stream);
@@ -68,6 +72,8 @@ fn respond(mut stream: TcpStream, root: &Path) -> io::Result<()> {
     let (status, mime, length, mut data): (_, _, u64, Box<dyn Read>) =
         if let Some((body, mime)) = embedded(path) {
             ("200 OK", mime, body.len() as u64, Box::new(body.as_bytes()))
+        } else if let Some((body, mime)) = library.response(path) {
+            ("200 OK", mime, body.len() as u64, Box::new(body))
         } else if let Some((name, mime)) = asset(path) {
             let file = fs::File::open(root.join(name))?;
             ("200 OK", mime, file.metadata()?.len(), Box::new(file))
@@ -76,14 +82,14 @@ fn respond(mut stream: TcpStream, root: &Path) -> io::Result<()> {
         };
     write!(
         stream,
-        "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
         length
     )?;
     io::copy(&mut data, &mut stream)?;
     Ok(())
 }
 
-pub fn serve() -> io::Result<()> {
+pub fn serve(library: l2_editor::library::Library) -> io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/editor-web");
     for file in ["ui.js", "editor.js", "editor_bg.wasm", CSS_PATH] {
         fs::metadata(root.join(file))?;
@@ -91,7 +97,7 @@ pub fn serve() -> io::Result<()> {
     let listener = TcpListener::bind(ADDRESS)?;
     println!("http://{ADDRESS}/");
     for stream in listener.incoming() {
-        if let Err(err) = respond(stream?, &root) {
+        if let Err(err) = respond(stream?, &root, &library) {
             eprintln!("{err}");
         }
     }

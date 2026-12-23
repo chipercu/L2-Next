@@ -1,4 +1,5 @@
 //! Read-only project discovery. The host never creates missing author data.
+pub mod library;
 use std::{
     fs, io,
     path::{Path, PathBuf},

@@ -139,3 +139,9 @@ dialog nav { padding: 8px 0; border-block: 1px solid var(--edge); }
 @container (width < 340px) {
   .dock nav button[aria-pressed=true] { font-size: 0; gap: 0; }
 }
+.cards [data-item^="library:"] { position: relative; }
+.cards button small { position: absolute; top: 4px; left: 5px; font: 10px ui-monospace, monospace; color: var(--accent); }
+.cards [data-item^="library:"] svg { color: var(--accent); }
+.model-info small { display: block; overflow-wrap: anywhere; }
+.model-info button { margin-top: 12px; }
+.model-info [role=status] { color: var(--accent); }

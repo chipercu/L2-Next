@@ -1,5 +1,7 @@
+mod library;
 use bevy::prelude::*;
 use l2_scene::{SampleObject, SampleScene};
+pub use library::{preview_model, preview_status};
 use std::sync::Mutex;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -32,16 +34,22 @@ pub fn set_preview(x: f32, angle: f32, amber: bool) -> bool {
 pub fn start_viewport() {
     App::new()
         .add_plugins((
-            DefaultPlugins.set(WindowPlugin {
-                primary_window: Some(Window {
-                    canvas: Some("#viewport".into()),
-                    fit_canvas_to_parent: true,
-                    prevent_default_event_handling: false,
+            DefaultPlugins
+                .set(AssetPlugin {
+                    meta_check: bevy::asset::AssetMetaCheck::Never,
+                    ..default()
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        canvas: Some("#viewport".into()),
+                        fit_canvas_to_parent: true,
+                        prevent_default_event_handling: false,
+                        ..default()
+                    }),
                     ..default()
                 }),
-                ..default()
-            }),
             SampleScene,
+            library::install,
         ))
         .insert_resource(ClearColor(Color::srgb_u8(17, 27, 43)))
         .add_systems(Update, apply_preview)

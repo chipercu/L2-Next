@@ -1,4 +1,4 @@
-import { getWorkspace, kinds, type Item } from "./api.ts";
+import { getLibrary, getWorkspace, kinds, type Item } from "./api.ts";
 import { Hierarchy, BottomPanel, pages, type Page, type Category, type Dock } from "./panels";
 import { Icon, Logo } from "./icons";
 import { usePanels } from "./grips";
@@ -64,20 +64,24 @@ function Workspace() {
   const [category, setCategory] = useState<Category>("all");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
+  const [models, setModels] = useState<Item[]>([]);
+  const [modelState, setModelState] = useState("");
   const [selected, setSelected] = useState("cube");
   const [apiError, setApiError] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
-  const active = items.find(i => i.id === selected);
+  const catalog = [...models, ...items];
+  const active = catalog.find(i => i.id === selected);
   const cube = active?.id === "cube";
   const paint = cube || active?.id === "cube-color";
   const log = (message: string) => setMessages(prev => [...prev.slice(-49), message]);
 
   function select(item: Item) {
     setSelected(item.id);
-    if (page !== "world" && page !== item.kind) setPage("world");
+    if (item.model) setPage("model");
+    else if (page !== "world" && page !== item.kind) setPage("world");
   }
   function switchPage(next: Page) {
-    const item = items.find(i => next === "world" ? i.id === "cube" : i.kind === next);
+    const item = catalog.find(i => next === "world" ? i.id === "cube" : i.kind === next);
     if (!item) return;
     setPage(next);
     setSelected(item.id);
@@ -90,6 +94,15 @@ function Workspace() {
     getWorkspace(request.signal).then(info => {
       setItems(info.items);
       log("Host · Тестовая сцена, элементов: " + info.items.length);
+    }).catch(e => {
+      if (!request.signal.aborted) {
+        setApiError(String(e));
+        log(String(e));
+      }
+    });
+    getLibrary(request.signal).then(models => {
+      setModels(models);
+      log("Host · Моделей в библиотеке: " + models.length);
     }).catch(e => {
       if (!request.signal.aborted) {
         setApiError(String(e));
@@ -114,6 +127,27 @@ function Workspace() {
   useEffect(() => {
     engine?.set_preview(scene.x, scene.angle, scene.amber);
   }, [engine, scene]);
+
+  const model = active?.model;
+  useEffect(() => {
+    if (!engine) return;
+    if (!engine.preview_model(model?.id ?? "")) {
+      setModelState("Некорректный ID модели");
+      return;
+    }
+    if (!model) { setModelState(""); return; }
+    setModelState("Загрузка GLB…");
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      const state = engine.preview_status();
+      if (state === 1 && performance.now() - start < 15000) return;
+      clearInterval(timer);
+      const result = state === 2 ? "Геометрия загружена" : "Не удалось загрузить GLB";
+      setModelState(result);
+      log(model.name + " · " + result);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [engine, model]);
 
   function bind(next: Bindings) {
     setKeys(next);
@@ -182,7 +216,7 @@ function Workspace() {
     </button>;
   }
 
-  const selection = { items, selected, select };
+  const selection = { items: catalog, selected, select };
   return <>
     <div className={focused ? "workspace focused" : "workspace"} style={panels.style}>
       <header>
@@ -201,7 +235,7 @@ function Workspace() {
       </header>
       <div className="tools">
         {button("rotate")}{button("reset")}
-        <small>Тестовая сцена</small>
+        <small>{model ? "Просмотр GLB · " + model.name : "Тестовая сцена"}</small>
         <div className="spacer"/>
         {button("reload_css")}{button("focus")}
       </div>
@@ -218,7 +252,19 @@ function Workspace() {
         {apiError && <p role="alert">{apiError}</p>}
         {active && <section>
           <h3><Icon name={active.kind}/>{active.name}</h3>
-          <small>{kinds[active.kind]} · {active.id}</small>
+          <small>{kinds[active.kind]} · {model?.id ?? active.id}</small>
+        </section>}
+        {model && <section className="model-info">
+          <h3>Геометрия GLB</h3>
+          <div className="line">Вершины <output>{model.vertices}</output></div>
+          <div className="line">Треугольники <output>{model.triangles}</output></div>
+          <div className="line">Секции <output>{model.sections}</output></div>
+          <div className="line">Размер <output>{(model.bytes / 1024).toFixed(1)} КиБ</output></div>
+          <small>{model.path}</small>
+          {model.modified && <p>Изменён после импорта</p>}
+          <p role="status">{modelState}</p>
+          <small>Нейтральный материал. Масштаб подобран для просмотра.</small>
+          <button onClick={() => switchPage("world")}>Вернуться в мир</button>
         </section>}
         {cube && <section>
           <h3>Трансформация</h3>
@@ -232,7 +278,7 @@ function Workspace() {
           </div>
           {button("color")}
         </section>}
-        {active && !paint && <section>Только просмотр</section>}
+        {active && !paint && !model && <section>Только просмотр</section>}
       </aside>
       {panels.grip("bottom", "Нижняя панель")}
       <BottomPanel {...selection} tab={tab} setTab={setTab} query={query} setQuery={setQuery}

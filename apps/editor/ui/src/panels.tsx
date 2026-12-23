@@ -22,8 +22,8 @@ export function Hierarchy({ items, selected, select, page }: Selection & {page: 
   return <aside className="tree">
     <h2>{page === "world" ? "Иерархия мира" : pages[page]}</h2>
     <details open>
-      <summary>Тестовая сцена</summary>
-      {items.filter(row => page === "world" || page === row.kind).map(row =>
+      <summary>{page === "model" ? "Библиотека моделей" : "Тестовая сцена"}</summary>
+      {items.filter(row => page === "world" ? !row.model : page === row.kind).map(row =>
         <button key={row.id} aria-pressed={selected === row.id} onClick={() => select(row)}>
           <Icon name={row.kind}/>{row.name}
         </button>)}
@@ -89,8 +89,9 @@ export function BottomPanel({ items, selected, select, tab, setTab,
           <small>{shown.length} из {items.length}</small>
         </div>
         <div className="cards">
-          {shown.map(row => <button key={row.id} data-item={row.id} title={row.name}
+          {shown.map(row => <button key={row.id} data-item={row.id} title={row.model?.path ?? row.name}
             aria-pressed={selected === row.id} onClick={() => select(row)}>
+            {row.model && <small>GLB</small>}
             <Icon name={row.kind}/><span>{row.name}</span>
           </button>)}
           {!shown.length && <small>Ничего не найдено</small>}
