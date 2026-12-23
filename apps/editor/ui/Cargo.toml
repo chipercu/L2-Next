@@ -8,3 +8,4 @@ publish = false
 [dependencies]
 bevy = { workspace = true, features = ["bevy_scene", "bevy_feathers", "ui_bevy_render", "default_font", "ui_picking", "bevy_picking", "bevy_sprite_render", "bevy_sprite", "bevy_text", "bevy_clipboard"] }
 l2-scene.workspace = true
+bevy_flair = "=0.9.0"

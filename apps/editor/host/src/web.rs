@@ -10,8 +10,15 @@ use std::{
 const ADDRESS: &str = "127.0.0.1:8038";
 const INDEX: &str = include_str!("../web/index.html");
 
+const CSS_URL: &str = "/assets/styles/workspace.css";
+const CSS_PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../ui/assets/styles/workspace.css"
+);
+
 fn asset(path: &str) -> Option<(&str, &str)> {
     match path {
+        CSS_URL => Some((CSS_PATH, "text/css; charset=utf-8")),
         "/editor.js" => Some(("editor.js", "text/javascript")),
         "/editor_bg.wasm" => Some(("editor_bg.wasm", "application/wasm")),
         _ => None,
@@ -87,7 +94,10 @@ pub fn serve() -> io::Result<()> {
 #[test]
 fn bundle_excludes_author_data() {
     assert_eq!(asset("/editor_bg.wasm").unwrap().1, "application/wasm");
+    assert_eq!(asset(CSS_URL).unwrap().0, CSS_PATH);
     for path in [
+        "/assets/styles/other.css",
+        "/assets/styles/../Cargo.toml",
         "/content/map",
         "/../Cargo.toml",
         "/editor_bg.wasm/..",

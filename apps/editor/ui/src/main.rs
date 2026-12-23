@@ -10,6 +10,7 @@ use bevy::{
     prelude::*,
     ui_widgets::{Activate, ValueChange},
 };
+use bevy_flair::prelude::{ClassList, FlairPlugin, Styled};
 use l2_scene::{SampleObject, SampleScene};
 
 fn main() {
@@ -25,14 +26,38 @@ fn main() {
                 ..default()
             }),
             FeathersPlugins,
+            FlairPlugin,
             SampleScene,
         ))
         .insert_resource(UiTheme(create_dark_theme()))
         .insert_resource(ClearColor(Color::srgb_u8(17, 27, 43)))
         .init_resource::<Preview>()
         .add_systems(Startup, layout.spawn())
+        .add_systems(PostStartup, attach_theme)
+        .add_systems(Update, reload_theme)
         .add_systems(Update, apply_preview.run_if(resource_changed::<Preview>))
         .run();
+}
+
+const THEME: &str = "styles/workspace.css";
+
+#[derive(Component, Default, Clone)]
+struct Workspace;
+
+fn attach_theme(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    root: Single<Entity, With<Workspace>>,
+) {
+    commands
+        .entity(*root)
+        .insert(Styled::new(assets.load(THEME)));
+}
+
+fn reload_theme(keys: Res<ButtonInput<KeyCode>>, assets: Res<AssetServer>) {
+    if keys.just_pressed(KeyCode::F8) {
+        assets.reload(THEME);
+    }
 }
 
 #[derive(Resource, Default)]
@@ -65,13 +90,14 @@ fn apply_preview(
 
 fn layout() -> impl Scene {
     bsn! {
-        Node { width:percent(100), height:percent(100),flex_direction:FlexDirection::Column,justify_content:JustifyContent::SpaceBetween }
+        Node Workspace ClassList::new("workspace")
         TabGroup
         Children [
-            Node {padding:UiRect::axes(px(20),px(12)),column_gap:px(18),align_items:AlignItems::Center}
-            BackgroundColor(Color::srgb_u8(24,33,47))
+            Node ClassList::new("toolbar")
             Children [
-                @label("L2 NEXT    /    SCENE LAB")
+                Node ClassList::new("brand") Children [@caption("L2 NEXT")]
+                --
+                @label("Scene Lab")
                 --
                 @FeathersButton
                 on(|_:On<Activate>, mut s:ResMut<Preview>|{s.angle=(s.angle+30.)%360.;})
@@ -85,12 +111,11 @@ fn layout() -> impl Scene {
                 Children [@caption("Reset")]
             ]
             --
-            Node {align_self:AlignSelf::End,margin:px(18),padding:px(18),width:px(218),flex_direction:FlexDirection::Column,row_gap:px(14)}
-            BackgroundColor(Color::srgb_u8(33,43,60))
+            Node ClassList::new("inspector")
             Children [
-                @label("INSPECTOR   /   Cube")
+                Node ClassList::new("heading") Children [@caption("Inspector   /   Cube")]
                 --
-                @caption("Position X    (-2 ... 2)")
+                @label("Position X    (-2 ... 2)")
                 --
                 @FeathersNumberInput
                 PositionField
@@ -98,7 +123,7 @@ fn layout() -> impl Scene {
                 NumberInputStep(0.1)
                 NumberInputPrecision(2)
                 HardLimit(NumberInputRange::F32(-2.0..=2.0))
-                Node {width:px(180)}
+                Node {width:percent(100)}
                 on(|change:On<ValueChange<f32>>,mut s:ResMut<Preview>,mut commands:Commands|{
                     if change.value.is_finite(){
                         s.x=change.value.clamp(-2.,2.);
@@ -106,16 +131,15 @@ fn layout() -> impl Scene {
                     }
                 })
                 --
-                @caption("Material   /   Base color")
+                @label("Material   /   Base color")
                 --
                 @FeathersButton
                 on(|_:On<Activate>,mut s:ResMut<Preview>|{s.amber=!s.amber;})
                 Children [@caption("Teal  /  Amber")]
             ]
             --
-            Node {padding:UiRect::axes(px(20),px(10))}
-            BackgroundColor(Color::srgb_u8(24,33,47))
-            Children [@caption("LOCAL PREVIEW     /     Changes are temporary")]
+            Node ClassList::new("status")
+            Children [@label("LOCAL PREVIEW     /     Temporary changes     /     F8   Reload CSS")]
         ]
     }
 }

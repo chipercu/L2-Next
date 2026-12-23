@@ -1,0 +1,49 @@
+/* Bevy Flair owns the panel layout. Feathers owns control internals. */
+.workspace {
+    --panel: #1c2027;
+    --accent: #72e1cc;
+    --edge: #323944;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.toolbar {
+    height: 46px;
+    padding: 0 16px;
+    column-gap: 14px;
+    align-items: center;
+    background-color: var(--panel);
+    border-bottom: 1px solid var(--edge);
+}
+
+.brand {
+    border-left: 4px solid var(--accent);
+    padding: 3px 10px;
+    background-color: #2b313b;
+}
+
+.inspector {
+    width: 326px;
+    align-self: flex-end;
+    flex-direction: column;
+    row-gap: 14px;
+    padding: 16px;
+    margin: 18px;
+    background-color: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 5px;
+}
+
+.heading {
+    padding: 8px 10px;
+    background-color: #2b313b;
+    border-left: 3px solid var(--accent);
+}
+
+.status {
+    padding: 9px 16px;
+    background-color: var(--panel);
+    border-top: 1px solid var(--edge);
+}
