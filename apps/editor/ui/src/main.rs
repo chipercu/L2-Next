@@ -1,3 +1,5 @@
+mod actions;
+mod shortcuts;
 use bevy::{
     feathers::{
         FeathersPlugins,
@@ -8,10 +10,11 @@ use bevy::{
     },
     input_focus::tab_navigation::TabGroup,
     prelude::*,
-    ui_widgets::{Activate, ValueChange},
+    ui_widgets::ValueChange,
 };
 use bevy_flair::prelude::{ClassList, FlairPlugin, Styled};
 use l2_scene::{SampleObject, SampleScene};
+use shortcuts::Action;
 
 fn main() {
     let window = Window {
@@ -34,7 +37,7 @@ fn main() {
         .init_resource::<Preview>()
         .add_systems(Startup, layout.spawn())
         .add_systems(PostStartup, attach_theme)
-        .add_systems(Update, reload_theme)
+        .add_plugins(actions::install)
         .add_systems(Update, apply_preview.run_if(resource_changed::<Preview>))
         .run();
 }
@@ -52,12 +55,6 @@ fn attach_theme(
     commands
         .entity(*root)
         .insert(Styled::new(assets.load(THEME)));
-}
-
-fn reload_theme(keys: Res<ButtonInput<KeyCode>>, assets: Res<AssetServer>) {
-    if keys.just_pressed(KeyCode::F8) {
-        assets.reload(THEME);
-    }
 }
 
 #[derive(Resource, Default)]
@@ -97,18 +94,13 @@ fn layout() -> impl Scene {
             Children [
                 Node ClassList::new("brand") Children [@caption("L2 NEXT")]
                 --
-                @label("Scene Lab")
+                @actions::button(Action::Rotate)
                 --
-                @FeathersButton
-                on(|_:On<Activate>, mut s:ResMut<Preview>|{s.angle=(s.angle+30.)%360.;})
-                Children [@caption("Rotate +30")]
+                @actions::button(Action::Reset)
                 --
-                @FeathersButton
-                on(|_:On<Activate>,mut s:ResMut<Preview>,fields:Query<Entity,With<PositionField>>,mut commands:Commands|{
-                    *s=default();
-                    for id in &fields{commands.entity(id).insert(NumberInputValue::F32(0.));}
-                })
-                Children [@caption("Reset")]
+                @actions::button(Action::Reload)
+                --
+                @actions::button(Action::Settings)
             ]
             --
             Node ClassList::new("inspector")
@@ -133,13 +125,13 @@ fn layout() -> impl Scene {
                 --
                 @label("Material   /   Base color")
                 --
-                @FeathersButton
-                on(|_:On<Activate>,mut s:ResMut<Preview>|{s.amber=!s.amber;})
-                Children [@caption("Teal  /  Amber")]
+                @actions::button(Action::Color)
             ]
             --
+            @actions::panel()
+            --
             Node ClassList::new("status")
-            Children [@label("LOCAL PREVIEW     /     Temporary changes     /     F8   Reload CSS")]
+            Children [@label("LOCAL PREVIEW     /     Temporary changes")]
         ]
     }
 }

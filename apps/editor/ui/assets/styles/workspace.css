@@ -10,7 +10,9 @@
 }
 
 .toolbar {
-    height: 46px;
+    min-height: 46px;
+    flex-wrap: wrap;
+    row-gap: 4px;
     padding: 0 16px;
     column-gap: 14px;
     align-items: center;
@@ -46,4 +48,18 @@
     padding: 9px 16px;
     background-color: var(--panel);
     border-top: 1px solid var(--edge);
+}
+
+.shortcuts {
+    position: absolute;
+    top: 58px;
+    left: 14px;
+    width: 440px;
+    max-width: 94%;
+    flex-direction: column;
+    row-gap: 12px;
+    padding: 16px;
+    background-color: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 5px;
 }
