@@ -3,3 +3,4 @@
 /.local/
 /content/*
 !/content/.gitkeep
+/apps/editor/ui/node_modules/

@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/client", "apps/editor/host", "apps/editor/ui", "crates/l2-scene"]
+members = ["apps/client", "apps/editor/host", "apps/editor/viewport", "crates/l2-scene"]
 default-members = ["apps/client"]
 resolver = "3"
 
@@ -27,7 +27,7 @@ debug-assertions = false
 strip = "symbols"
 
 # Preserve target_features until wasm-bindgen has read the final modules.
-[profile.web-dev.package.l2-editor-ui]
+[profile.web-dev.package.l2-editor-viewport]
 strip = "debuginfo"
 
 [profile.web-dev.package.l2-client]

@@ -19,6 +19,7 @@ const CSS_PATH: &str = concat!(
 fn asset(path: &str) -> Option<(&str, &str)> {
     match path {
         CSS_URL => Some((CSS_PATH, "text/css; charset=utf-8")),
+        "/ui.js" => Some(("ui.js", "text/javascript")),
         "/editor.js" => Some(("editor.js", "text/javascript")),
         "/editor_bg.wasm" => Some(("editor_bg.wasm", "application/wasm")),
         _ => None,
@@ -78,7 +79,7 @@ fn respond(mut stream: TcpStream, root: &Path) -> io::Result<()> {
 
 pub fn serve() -> io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/editor-web");
-    for file in ["editor.js", "editor_bg.wasm"] {
+    for file in ["ui.js", "editor.js", "editor_bg.wasm", CSS_PATH] {
         fs::metadata(root.join(file))?;
     }
     let listener = TcpListener::bind(ADDRESS)?;
@@ -94,6 +95,7 @@ pub fn serve() -> io::Result<()> {
 #[test]
 fn bundle_excludes_author_data() {
     assert_eq!(asset("/editor_bg.wasm").unwrap().1, "application/wasm");
+    assert_eq!(asset("/ui.js").unwrap().1, "text/javascript");
     assert_eq!(asset(CSS_URL).unwrap().0, CSS_PATH);
     for path in [
         "/assets/styles/other.css",
@@ -102,6 +104,8 @@ fn bundle_excludes_author_data() {
         "/../Cargo.toml",
         "/editor_bg.wasm/..",
         "/editor.js.map",
+        "/ui.js.map",
+        "/node_modules/react/index.js",
     ] {
         assert!(asset(path).is_none());
     }

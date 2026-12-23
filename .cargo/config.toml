@@ -6,7 +6,7 @@ rustflags = ['--cfg', 'getrandom_backend="wasm_js"']
 rustflags = ["-C", "link-arg=/DEBUG:NONE"]
 
 [alias]
-web-editor = "build --locked --profile web-dev --target wasm32-unknown-unknown -p l2-editor-ui"
+web-editor = "build --locked --profile web-dev --target wasm32-unknown-unknown -p l2-editor-viewport"
 web-client = "build --locked --profile web-dev --target wasm32-unknown-unknown -p l2-client"
 cache-native = "clean --dry-run --profile dev"
 cache-web-host = "clean --dry-run --profile web-dev"

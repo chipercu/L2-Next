@@ -1,0 +1,19 @@
+{
+  "name": "l2-editor-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --format=esm --target=es2022 --minify --external:./editor.js --outfile=../../../target/editor-web/ui.js",
+    "test": "node --experimental-strip-types --test tests/settings.test.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

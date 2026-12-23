@@ -13,7 +13,6 @@
 | Конфигурация | Что запускается |
 |---|---|
 | L2 Next - Client | Игровой клиент с тестовой сценой |
-| L2 Next - Editor UI | Отдельное окно редактора |
 | L2 Next - Check Content | Проверка каталога content с выводом пути в консоль |
 | L2 Next - Editor Web | Сервер для уже собранного [браузерного редактора](#браузерный-редактор-на-windows) |
 
@@ -22,31 +21,31 @@
 ```powershell
 cargo run --locked -p l2-client
 cargo run --locked -p l2-editor -- .
-cargo run --locked -p l2-editor-ui
 ```
 
-Клиент показывает синтетическую сцену. По умолчанию host проверяет каталог content. Отдельный запуск UI на Windows предназначен для разработки.
+Клиент показывает синтетическую сцену. По умолчанию host проверяет каталог content.
 
-## Браузерный редактор на Windows
+## Браузерный редактор
 
-Нужны цель wasm32-unknown-unknown, wasm-bindgen CLI версии 0.2.130 из Cargo.lock и браузер с WebGPU. Из корня проекта выполнить в PowerShell.
+Панели редактора написаны на React и TypeScript, 3D-сцена работает на Bevy WASM и WebGPU. Нативный Rust Host отдаёт сборку на loopback. Для запуска готовой сборки нужен браузер с доступным WebGPU. Совместимость с Linux и macOS ещё предстоит проверить.
 
-~~~powershell
+Для сборки нужны цель wasm32-unknown-unknown, wasm-bindgen CLI 0.2.130 из Cargo.lock и Node.js с npm (проверено на Node 22.16). Команды выполняются из корня проекта. На Windows в PowerShell с ограниченной политикой скриптов можно использовать npm.cmd.
+
+~~~sh
+npm --prefix apps/editor/ui ci --ignore-scripts
 cargo web-editor
-wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir target/editor-web --out-name editor target/wasm32-unknown-unknown/web-dev/l2-editor-ui.wasm
+wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir target/editor-web --out-name editor target/wasm32-unknown-unknown/web-dev/l2_editor_viewport.wasm
+npm --prefix apps/editor/ui run build
+npm --prefix apps/editor/ui test
 cargo test --locked -p l2-editor --test web_bundle -- --ignored --nocapture
 cargo run --locked -p l2-editor -- --web
 ~~~
 
-Открыть [локальный редактор](http://127.0.0.1:8038/). Остановка сервера через Ctrl+C. После изменения UI повторить сборку и упаковку. Сервер разработки на loopback отдаёт оболочку, JS, WASM и один файл стилей редактора. Документы проекта не подключены. При первом открытии дождитесь загрузки сцены.
+Откройте [редактор](http://127.0.0.1:8038/) и дождитесь появления куба. Для следующего запуска достаточно последней команды или конфигурации Editor Web. Node.js во время работы редактора не требуется. Сервер останавливается по Ctrl+C. Он отдаёт только оболочку, два файла JS, WASM и CSS. Документы проекта пока не подключены.
 
-В панели Inspector перетащите число Position X. Rotate +30 поворачивает объект, Teal / Amber переключает цвет, Reset возвращает начальную позу и цвет. Все изменения временные.
+После изменения Rust в viewport повторите cargo web-editor, wasm-bindgen и сборку UI. TypeScript проверяет вызовы WASM по созданному editor.d.ts. Для правок React достаточно npm --prefix apps/editor/ui run build и перезагрузки страницы. При изменении CSS используйте Reload CSS или F8. Файл [workspace.css](apps/editor/ui/assets/styles/workspace.css) загружается напрямую с диска через разрешённый URL Host.
 
-## Стили редактора
-
-[workspace.css](apps/editor/ui/assets/styles/workspace.css) загружает Bevy Flair 0.9.0. В этом файле задаются размеры, расположение, отступы, границы и цвета панелей. Элементы управления и их состояния оформляет Feathers. Обычные стили HTML не применяются к объектам внутри Canvas.
-
-Сохраните CSS и нажмите **Reload CSS** на верхней панели. Стандартная клавиша — **F8**. Это ручная перезагрузка стилей без сборки Rust, перезапуска сервера и перезагрузки страницы. Например, измените переменную `--panel`, проверьте цвет панелей, верните значение и снова нажмите Reload CSS. При изменении структуры интерфейса в Rust нужна повторная сборка. Для локального запуска UI используйте cargo run из раздела выше, чтобы Bevy нашёл каталог assets пакета.
+В Inspector задайте Position X ползунком или введите число и нажмите Enter. Escape отменяет ввод. Rotate +30° поворачивает куб, Teal / Amber переключает цвет, Reset возвращает начальную позу и цвет. Все правки сцены временные.
 
 ## Команды и сочетания клавиш
 
@@ -58,7 +57,7 @@ cargo run --locked -p l2-editor -- --web
 
 **Clear** снимает привязку одной команды. **Restore defaults** восстанавливает стандартные настройки всех команд. **Close** закрывает окно. Вне записи сочетания его также закрывает Escape. Пока открыты настройки, команды сцены заблокированы. Кнопки команд работают и без назначенных клавиш. Некоторые комбинации перехватываются браузером или ОС. Если редактор их не получает, выберите другое сочетание.
 
-Привязки сохраняются сразу. В браузере они относятся к текущему профилю и адресу сайта (localStorage, ключ l2-next.shortcuts.v1). На Windows при нативном запуске — к файлу L2Next/shortcuts-v1.txt в LOCALAPPDATA. Это настройки рабочего места, в Content и игровой выпуск они не входят.
+Привязки сохраняются сразу для текущего профиля и адреса браузера (localStorage, ключ l2-next.shortcuts.v1). Это настройки рабочего места, в Content и игровой выпуск они не входят.
 
 ## Размер сборки
 
@@ -71,7 +70,7 @@ cargo fmt --all -- --check
 cargo check --locked --workspace --all-targets
 cargo test --locked --workspace
 cargo check --locked --profile web-dev -p l2-client --target wasm32-unknown-unknown
-cargo check --locked --profile web-dev -p l2-editor-ui --target wasm32-unknown-unknown
+cargo check --locked --profile web-dev -p l2-editor-viewport --target wasm32-unknown-unknown
 ```
 
 rustup выбирает версию из rust-toolchain.toml. Для нативных сборок Windows в IDEA и оболочке использовать один путь к rustc.exe. Проверка WASM не создаёт готовый сайт. Оболочка Web для игры, упаковка Android, редактор карт, импорт и сетевой клиент ещё не реализованы.
