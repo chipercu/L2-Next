@@ -1,5 +1,7 @@
 # Как использовать предыдущий проект
 
+[Документация](../README.md) / [Разработка](../README.md#разработка)
+
 Снимок для сравнения — E:\L2-dev\l2-bevy, 7d6507795a24b6aa55971a1baceb75526a7fa79e. [Дерево исходников](https://github.com/chipercu/L2-Bevy/tree/7d6507795a24b6aa55971a1baceb75526a7fa79e). Ссылки и пути ниже служат только для изучения.
 
 | Вопрос | Где смотреть | Что проверять |
@@ -15,11 +17,11 @@
 
 ## Библиотека ресурсов
 
-В ревизии 7d65077 файл `crates/l2-export/src/content/publish/layout.rs` показывает выбор GLB, KTX2 и JSON для разных типов. В `content/publish.rs` того же пакета используется сохранение предыдущих файлов, в `content/migrate/textures.rs` есть резервирование при миграции. Изучать связи и преобразования. Для L2 Next правила записи и рабочие форматы определены в [контракте ассетов](ASSETS.md). Не переносить старую схему резервирования и KTX2 в качестве обязательного авторского исходника.
+В ревизии 7d65077 файл `crates/l2-export/src/content/publish/layout.rs` показывает выбор GLB, KTX2 и JSON для разных типов. В `content/publish.rs` того же пакета используется сохранение предыдущих файлов, в `content/migrate/textures.rs` есть резервирование при миграции. Изучать связи и преобразования. Для L2 Next правила записи и рабочие форматы определены в [контракте ассетов](../assets/ASSETS.md). Не переносить старую схему резервирования и KTX2 в качестве обязательного авторского исходника.
 
 ## Мир и загрузка
 
-В 7d65077 изучать связи объектов уровня в crates/l2-export/src/catalog/maps.rs, политику загрузки в crates/l2-world/src/streaming.rs, разделение высот и готовой геометрии в terrain/chunk_asset.rs того же пакета, упаковку в crates/l2-build/src/distribution/packs.rs. Код terrain/seam.rs прямо отмечает экспериментальную реконструкцию. Не считать её подтверждением семантики оригинала. [Целевой формат](WORLD_STORAGE.md) проектируем отдельно.
+В 7d65077 изучать связи объектов уровня в crates/l2-export/src/catalog/maps.rs, политику загрузки в crates/l2-world/src/streaming.rs, разделение высот и готовой геометрии в terrain/chunk_asset.rs того же пакета, упаковку в crates/l2-build/src/distribution/packs.rs. Код terrain/seam.rs прямо отмечает экспериментальную реконструкцию. Не считать её подтверждением семантики оригинала. [Целевой формат](../world/WORLD_STORAGE.md) проектируем отдельно.
 
 ## Рабочее пространство (ADR 013)
 
@@ -29,6 +31,6 @@
 
 ## Террейн (ADR 015)
 
-В снимке 7d65077 проверить `crates/l2-world/src/terrain/layers.rs` и `assets/shaders/terrain_reference.wgsl` для порядка масок и режимов смешивания. В `src/gpu_terrain.rs` сравнить выборку высот с эталонной геометрией. [Контрольные случаи](TERRAIN_TESTS.md) нужны для независимой проверки, особенно на стыках.
+В снимке 7d65077 проверить `crates/l2-world/src/terrain/layers.rs` и `assets/shaders/terrain_reference.wgsl` для порядка масок и режимов смешивания. В `src/gpu_terrain.rs` сравнить выборку высот с эталонной геометрией. [Контрольные случаи](../world/TERRAIN_TESTS.md) нужны для независимой проверки, особенно на стыках.
 
 Внешний ориентир для самостоятельной реализации — Warbell, ревизия `1c73afb4`. Полезны [массивы PBR](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/src/terrain.rs#L63-L92), [смешивание микровысот](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/assets/shaders/terrain.wesl#L687-L705), [проекции скал](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/assets/shaders/alpine.wesl#L97-L149), [дальнее покрытие](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/src/realforest/far_cover.rs) и [ограничения переключения LOD](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/src/worldmap.rs#L4550-L4679). Изучаем принципы и случаи отказа. Код и ресурсы не переносим. [Условия проекта](https://github.com/miskibin/warbell/blob/1c73afb4a5fd03744d3bf62483dae45a7bd7f0da/LICENSE) для исходников и отдельных ресурсов различаются.

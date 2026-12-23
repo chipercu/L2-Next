@@ -1,6 +1,8 @@
 # Кэш сборки L2 Next
 
-Все команды выполняются в корне l2-next. Версии инструментов и пакетов закреплены в rust-toolchain.toml и Cargo.lock. Локальные настройки Cargo хранятся в [.cargo/config.toml](../.cargo/config.toml). Параметры профилей находятся в [Cargo.toml](../Cargo.toml).
+[Документация](../README.md) / [Разработка](../README.md#разработка)
+
+Все команды выполняются в корне l2-next. Версии инструментов и пакетов закреплены в rust-toolchain.toml и Cargo.lock. Локальные настройки Cargo хранятся в [.cargo/config.toml](../../.cargo/config.toml). Параметры профилей находятся в [Cargo.toml](../../Cargo.toml).
 
 ## Ежедневная работа
 
@@ -13,7 +15,7 @@
 | Проверка всех пакетов | cargo test --locked --workspace | target/debug, включая тестовые программы |
 | Релиз игры для Windows | cargo build --locked --release -p l2-client | target/release |
 
-Для браузера после cargo web-editor запустите wasm-bindgen по [инструкции](../README.md). Он создаёт отдельную папку target/editor-web. Затем npm --prefix apps/editor/ui run build проверяет типы по editor.d.ts и добавляет ui.js. CSS читается с диска, поэтому вслед за правками стилей достаточно нажать Reload CSS. После правки только Rust-кода интерфейса не нужно собирать игровой клиент и сервер заново.
+Для браузера после cargo web-editor запустите wasm-bindgen по [инструкции](../../README.md). Он создаёт отдельную папку target/editor-web. Затем npm --prefix apps/editor/ui run build проверяет типы по editor.d.ts и добавляет ui.js. CSS читается с диска, поэтому вслед за правками стилей достаточно нажать Reload CSS. После правки только Rust-кода интерфейса не нужно собирать игровой клиент и сервер заново.
 
 ### Почему несколько каталогов
 
