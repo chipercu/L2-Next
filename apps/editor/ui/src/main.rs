@@ -1,4 +1,5 @@
 mod actions;
+mod preferences;
 mod shortcuts;
 use bevy::{
     feathers::{
@@ -90,48 +91,64 @@ fn layout() -> impl Scene {
         Node Workspace ClassList::new("workspace")
         TabGroup
         Children [
-            Node ClassList::new("toolbar")
-            Children [
-                Node ClassList::new("brand") Children [@caption("L2 NEXT")]
+            @toolbar()
+            --
+            Node {flex_grow:1.0,justify_content:JustifyContent::FlexEnd,align_items:AlignItems::Center} Children [
+                Node ClassList::new("inspector")
+                Children [
+                    Node ClassList::new("heading") Children [@caption("Inspector   /   Cube")]
+                    --
+                    @label("Position X    (-2 ... 2)")
+                    --
+                    @FeathersNumberInput
+                    PositionField
+                    NumberInputValue::F32(0.)
+                    NumberInputStep(0.1)
+                    NumberInputPrecision(2)
+                    HardLimit(NumberInputRange::F32(-2.0..=2.0))
+                    Node {width:percent(100)}
+                    on(|change:On<ValueChange<f32>>,mut s:ResMut<Preview>,mut commands:Commands|{
+                        if change.value.is_finite(){
+                            s.x=change.value.clamp(-2.,2.);
+                            commands.entity(change.event_target()).insert(NumberInputValue::F32(s.x));
+                        }
+                    })
+                    --
+                    @label("Material   /   Base color")
+                    --
+                    @actions::button(Action::Color)
+                ]
+            ]
+            --
+            @preferences::panel()
+            --
+            Node preferences::Status ClassList::new("status")
+            Children [@label("LOCAL PREVIEW     /     Temporary changes")]
+        ]
+    }
+}
+
+fn toolbar() -> impl Scene {
+    bsn! {
+        Node ClassList::new("toolbar")
+        Children [
+            Node ClassList::new("brand") Children [@caption("L2 NEXT")]
+            --
+            Node ClassList::new("tools") Children [
+                @label("Scene")
                 --
                 @actions::button(Action::Rotate)
                 --
                 @actions::button(Action::Reset)
-                --
+            ]
+            --
+            Node {flex_grow:1.0}
+            --
+            Node ClassList::new("tools") Children [
                 @actions::button(Action::Reload)
                 --
                 @actions::button(Action::Settings)
             ]
-            --
-            Node ClassList::new("inspector")
-            Children [
-                Node ClassList::new("heading") Children [@caption("Inspector   /   Cube")]
-                --
-                @label("Position X    (-2 ... 2)")
-                --
-                @FeathersNumberInput
-                PositionField
-                NumberInputValue::F32(0.)
-                NumberInputStep(0.1)
-                NumberInputPrecision(2)
-                HardLimit(NumberInputRange::F32(-2.0..=2.0))
-                Node {width:percent(100)}
-                on(|change:On<ValueChange<f32>>,mut s:ResMut<Preview>,mut commands:Commands|{
-                    if change.value.is_finite(){
-                        s.x=change.value.clamp(-2.,2.);
-                        commands.entity(change.event_target()).insert(NumberInputValue::F32(s.x));
-                    }
-                })
-                --
-                @label("Material   /   Base color")
-                --
-                @actions::button(Action::Color)
-            ]
-            --
-            @actions::panel()
-            --
-            Node ClassList::new("status")
-            Children [@label("LOCAL PREVIEW     /     Temporary changes")]
         ]
     }
 }

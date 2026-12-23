@@ -46,7 +46,7 @@ pub const COMMANDS: [CommandSpec; 5] = [
     CommandSpec {
         action: Action::Settings,
         id: "settings",
-        title: "Shortcuts",
+        title: "Settings",
         default: "",
     },
 ];
@@ -140,10 +140,46 @@ fn chord(key: KeyCode, keys: &ButtonInput<KeyCode>) -> Option<String> {
     valid(&name).then_some(name)
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Section {
+    Appearance,
+    #[default]
+    Keymap,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Appearance {
+    pub hints: bool,
+    pub status: bool,
+}
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            hints: true,
+            status: true,
+        }
+    }
+}
+impl Appearance {
+    fn decode(data: &str) -> Option<Self> {
+        match data.as_bytes() {
+            [h @ (b'0' | b'1'), s @ (b'0' | b'1')] => Some(Self {
+                hints: *h == b'1',
+                status: *s == b'1',
+            }),
+            _ => None,
+        }
+    }
+    fn encode(self) -> String {
+        format!("{}{}", self.hints as u8, self.status as u8)
+    }
+}
 #[derive(Resource)]
 pub struct Settings {
     pub bindings: Bindings,
     pub open: bool,
+    pub section: Section,
+    pub appearance: Appearance,
     pub capture: Option<Action>,
     pub note: String,
 }
@@ -153,10 +189,16 @@ impl Default for Settings {
         let mut s = Self {
             bindings: Bindings::default(),
             open: false,
+            section: Section::default(),
+            appearance: Appearance::default(),
             capture: None,
             note: String::new(),
         };
-        if let Some(data) = storage::read() {
+        s.appearance = storage::read("appearance")
+            .as_deref()
+            .and_then(Appearance::decode)
+            .unwrap_or_default();
+        if let Some(data) = storage::read("shortcuts") {
             if let Some(bindings) = Bindings::decode(&data) {
                 s.bindings = bindings
             } else {
@@ -168,9 +210,25 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub fn select(&mut self, section: Section) {
+        self.cancel();
+        self.section = section;
+    }
+    pub fn save_appearance(&mut self) {
+        self.note = if storage::write("appearance", &self.appearance.encode()) {
+            "Appearance saved"
+        } else {
+            "Session only: storage unavailable"
+        }
+        .into();
+    }
+    pub fn accepts(&self, a: Action) -> bool {
+        !self.open || a == Action::Settings
+    }
+
     pub fn save(&mut self) {
         self.capture = None;
-        self.note = if storage::write(&self.bindings.encode()) {
+        self.note = if storage::write("shortcuts", &self.bindings.encode()) {
             "Shortcuts saved"
         } else {
             "Session only: storage unavailable"
@@ -207,8 +265,12 @@ pub fn keyboard(
             continue;
         }
         let key = event.key_code;
-        if key == KeyCode::Escape && settings.capture.is_some() {
-            settings.cancel();
+        if key == KeyCode::Escape && settings.open {
+            if settings.capture.is_some() {
+                settings.cancel();
+            } else {
+                commands.trigger(Run(Action::Settings));
+            }
             continue;
         }
         let Some(combo) = chord(key, &keys) else {
@@ -216,7 +278,11 @@ pub fn keyboard(
         };
         if let Some(target) = settings.capture {
             settings.bind(target, combo);
-        } else if let Some(action) = settings.bindings.lookup(&combo) {
+        } else if let Some(action) = settings
+            .bindings
+            .lookup(&combo)
+            .filter(|a| settings.accepts(*a))
+        {
             commands.trigger(Run(action));
         }
     }
@@ -224,33 +290,35 @@ pub fn keyboard(
 
 #[cfg(target_arch = "wasm32")]
 mod storage {
-    const KEY: &str = "l2-next.shortcuts.v1";
+    fn key(group: &str) -> String {
+        format!("l2-next.{group}.v1")
+    }
     fn local() -> Option<web_sys::Storage> {
         web_sys::window()?.local_storage().ok()?
     }
-    pub fn read() -> Option<String> {
-        local()?.get_item(KEY).ok()?
+    pub fn read(group: &str) -> Option<String> {
+        local()?.get_item(&key(group)).ok()?
     }
-    pub fn write(s: &str) -> bool {
-        local().is_some_and(|db| db.set_item(KEY, s).is_ok())
+    pub fn write(group: &str, s: &str) -> bool {
+        local().is_some_and(|db| db.set_item(&key(group), s).is_ok())
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 mod storage {
     use std::{env, fs, path::PathBuf};
-    fn path() -> Option<PathBuf> {
+    fn path(group: &str) -> Option<PathBuf> {
         let dir = env::var_os("LOCALAPPDATA")
             .or_else(|| env::var_os("XDG_CONFIG_HOME"))
             .map(PathBuf::from)
             .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
-        Some(dir.join("L2Next").join("shortcuts-v1.txt"))
+        Some(dir.join("L2Next").join(format!("{group}-v1.txt")))
     }
-    pub fn read() -> Option<String> {
-        fs::read_to_string(path()?).ok()
+    pub fn read(group: &str) -> Option<String> {
+        fs::read_to_string(path(group)?).ok()
     }
-    pub fn write(s: &str) -> bool {
-        path().is_some_and(|p| {
+    pub fn write(group: &str, s: &str) -> bool {
+        path(group).is_some_and(|p| {
             fs::create_dir_all(p.parent().unwrap())
                 .and_then(|_| fs::write(p, s))
                 .is_ok()
@@ -261,6 +329,26 @@ mod storage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preferences_roundtrip_and_modal_scope() {
+        for data in ["00", "10", "01", "11"] {
+            assert_eq!(Appearance::decode(data).unwrap().encode(), data);
+        }
+        assert!(Appearance::decode("12").is_none());
+        let mut s = Settings {
+            open: true,
+            section: Section::Keymap,
+            capture: Some(Action::Reload),
+            bindings: Bindings::default(),
+            appearance: Appearance::default(),
+            note: "Recording".into(),
+        };
+        s.select(Section::Appearance);
+        assert!(s.capture.is_none() && s.note.is_empty());
+        assert!(!s.accepts(Action::Rotate) && s.accepts(Action::Settings));
+        s.open = false;
+        assert!(s.accepts(Action::Rotate));
+    }
     #[test]
     fn conflict_preserves_owner_and_unbinding_survives_restart() {
         let mut b = Bindings::default();
@@ -297,6 +385,8 @@ mod tests {
                 bindings: Bindings::default(),
                 capture: None,
                 open: false,
+                section: Section::default(),
+                appearance: Appearance::default(),
                 note: String::new(),
             })
             .add_message::<KeyboardInput>()
