@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>L2 Next | Scene Lab</title>
+<style>html,body{height:100%;margin:0;overflow:hidden;background:#111b2b;color:#eee;font:16px system-ui}canvas{display:block}#status{position:absolute;top:45%;width:100%;text-align:center}</style>
+<body><div id="status">L2 NEXT · Loading scene…</div>
+<script type="module">
+const status=document.querySelector('#status');
+try {
+ if (!navigator.gpu) throw Error('WebGPU unavailable');
+ const {default:init}=await import('./editor.js');
+ await init();
+ status.remove();
+} catch (error) { status.textContent=String(error); console.error(error); }
+</script></body></html>
