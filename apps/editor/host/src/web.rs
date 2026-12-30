@@ -7,15 +7,13 @@ use std::{
     time::Duration,
 };
 
-const ADDRESS: &str = "127.0.0.1:8038";
+// Separate local previews can run alongside the main editor.
+const DEFAULT_PORT: u16 = 8038;
 const INDEX: &str = include_str!("../web/index.html");
-
-const WORKSPACE: &str = include_str!("../../protocol/workspace-v1.json");
 
 fn embedded(path: &str) -> Option<(&'static str, &'static str)> {
     match path {
         "/" => Some((INDEX, "text/html; charset=utf-8")),
-        "/api/v1/workspace" => Some((WORKSPACE, "application/json; charset=utf-8")),
         _ => None,
     }
 }
@@ -39,21 +37,29 @@ fn asset(path: &str) -> Option<(&str, &str)> {
 fn respond(
     mut stream: TcpStream,
     root: &Path,
-    library: &l2_editor::library::Library,
+    content: &Path,
+    library: &mut l2_editor::library::Library,
+    sources: &mut l2_editor::sources::Sources,
 ) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_write_timeout(Some(Duration::from_secs(15)))?;
     let mut reader = BufReader::with_capacity(8192, &stream);
     let mut line = String::new();
     use std::io::Read;
-    reader.by_ref().take(4096).read_line(&mut line)?;
+    // A confirmed batch carries up to 4096 decimal export references.
+    reader.by_ref().take(40 * 1024).read_line(&mut line)?;
     let mut parts = line.split_ascii_whitespace();
-    let path = match (parts.next(), parts.next(), parts.next()) {
-        (Some("GET"), Some(p), Some("HTTP/1.1")) => p,
+    let method = parts.next();
+    let path = match (method, parts.next(), parts.next()) {
+        (Some("GET" | "POST"), Some(p), Some("HTTP/1.1")) => p,
         _ => "",
     };
+    let address = stream.local_addr()?.to_string();
     let mut host_ok = false;
-    let mut headers = reader.take(16384);
+    let mut origin = false;
+    let mut filename = String::new();
+    let mut size = None;
+    let mut headers = reader.by_ref().take(16384);
     loop {
         let mut header = String::new();
         if headers.read_line(&mut header)? == 0 {
@@ -64,22 +70,132 @@ fn respond(
         }
         if let Some((key, value)) = header.split_once(':') {
             if key.eq_ignore_ascii_case("host") {
-                host_ok = value.trim() == ADDRESS;
+                host_ok = value.trim() == address;
+            } else if key.eq_ignore_ascii_case("origin") {
+                origin = value.trim() == format!("http://{address}");
+            } else if key.eq_ignore_ascii_case("x-l2-package") {
+                filename = value.trim().to_owned();
+            } else if key.eq_ignore_ascii_case("content-length") {
+                size = value.trim().parse::<usize>().ok();
             }
         }
     }
     let path = if host_ok { path } else { "" };
-    let (status, mime, length, mut data): (_, _, u64, Box<dyn Read>) =
-        if let Some((body, mime)) = embedded(path) {
-            ("200 OK", mime, body.len() as u64, Box::new(body.as_bytes()))
-        } else if let Some((body, mime)) = library.response(path) {
-            ("200 OK", mime, body.len() as u64, Box::new(body))
-        } else if let Some((name, mime)) = asset(path) {
-            let file = fs::File::open(root.join(name))?;
-            ("200 OK", mime, file.metadata()?.len(), Box::new(file))
-        } else {
-            ("404 Not Found", "text/plain", 0, Box::new(io::empty()))
+    if method == Some("POST") {
+        let mut streaming = false;
+        let result = (|| -> io::Result<Vec<u8>> {
+            if origin && path == "/api/v1/sources" {
+                let len = size
+                    .filter(|n| (1..=2 * 1024 * 1024).contains(n))
+                    .ok_or_else(|| io::Error::other("Invalid request size"))?;
+                let mut body = vec![0; len];
+                reader.read_exact(&mut body)?;
+                let q: serde_json::Value = serde_json::from_slice(&body)?;
+                if q["op"] != "importSelection" {
+                    return sources.api(q, library, &mut |_| Ok(()));
+                }
+                streaming = true;
+                let mut writer = &stream;
+                writer.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")?;
+                return sources.api(q, library, &mut |event| {
+                    let mut line = serde_json::to_vec(&event)?;
+                    line.push(b'\n');
+                    writer.write_all(&line)
+                });
+            }
+            let Some(selection) = path
+                .strip_prefix("/api/v1/static-mesh/")
+                .filter(|_| origin && !filename.is_empty())
+            else {
+                return Err(io::Error::other("Invalid local import request"));
+            };
+            let length = size
+                .filter(|n| (1..=256 * 1024 * 1024).contains(n))
+                .ok_or_else(|| io::Error::other("Expected 1 byte to 256 MiB"))?;
+            let mut data = Vec::new();
+            reader.take(length as u64).read_to_end(&mut data)?;
+            if data.len() != length {
+                return Err(io::Error::other("Incomplete package"));
+            }
+            l2_editor::library::static_mesh(content, library, &filename, &data, selection)
+        })();
+        let (status, body) = match result {
+            Ok(body) => ("200 OK", body),
+            Err(e) => (
+                "400 Bad Request",
+                serde_json::to_vec(&serde_json::json!({"error":e.to_string()}))?,
+            ),
         };
+        if streaming {
+            stream.write_all(&body)?;
+            return stream.write_all(b"\n");
+        }
+        let content_type = if body.starts_with(b"L2TX") {
+            "application/octet-stream"
+        } else {
+            "application/json"
+        };
+        write!(
+            stream,
+            "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+            body.len()
+        )?;
+        return stream.write_all(&body);
+    }
+    let (status, mime, length, mut data): (_, _, u64, Box<dyn Read>) = if let Some((body, mime)) =
+        embedded(path)
+    {
+        ("200 OK", mime, body.len() as u64, Box::new(body.as_bytes()))
+    } else if let Some(body) = sources.preview_bytes(path) {
+        let mime = if path.ends_with(".glb") {
+            "model/gltf-binary"
+        } else {
+            "image/png"
+        };
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n",
+            body.len()
+        )?;
+        return stream.write_all(&body);
+    } else if let Some((body, mime)) = library.response(path) {
+        (
+            "200 OK",
+            mime,
+            body.len() as u64,
+            Box::new(std::io::Cursor::new(body)),
+        )
+    } else if let Some(id) = path
+        .strip_prefix("/assets/textures/")
+        .and_then(|p| p.strip_suffix(".l2anim"))
+    {
+        let data = library.animation_page(
+            content,
+            id.split_once('.')
+                .ok_or_else(|| io::Error::other("Invalid clip request"))?
+                .0,
+        )?;
+        (
+            "200 OK",
+            "application/octet-stream",
+            data.len() as u64,
+            Box::new(io::Cursor::new(data)),
+        )
+    } else if let Some((file, mime)) = library.audio_file(content, path) {
+        ("200 OK", mime, file.metadata()?.len(), Box::new(file))
+    } else if let Some(image) = library.texture_image(content, path) {
+        (
+            "200 OK",
+            "image/png",
+            image.len() as u64,
+            Box::new(io::Cursor::new(image)),
+        )
+    } else if let Some((name, mime)) = asset(path) {
+        let file = fs::File::open(root.join(name))?;
+        ("200 OK", mime, file.metadata()?.len(), Box::new(file))
+    } else {
+        ("404 Not Found", "text/plain", 0, Box::new(io::empty()))
+    };
     write!(
         stream,
         "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
@@ -89,15 +205,23 @@ fn respond(
     Ok(())
 }
 
-pub fn serve(library: l2_editor::library::Library) -> io::Result<()> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/editor-web");
+pub fn serve(content: &Path, mut library: l2_editor::library::Library) -> io::Result<()> {
+    let root = content
+        .parent()
+        .ok_or_else(|| io::Error::other("Project root missing"))?
+        .join("target/editor-web");
     for file in ["ui.js", "editor.js", "editor_bg.wasm", CSS_PATH] {
         fs::metadata(root.join(file))?;
     }
-    let listener = TcpListener::bind(ADDRESS)?;
-    println!("http://{ADDRESS}/");
+    let port = match std::env::var("L2_EDITOR_PORT") {
+        Ok(value) => value.parse::<u16>().map_err(io::Error::other)?,
+        Err(_) => DEFAULT_PORT,
+    };
+    let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))?;
+    let mut sources = l2_editor::sources::Sources::new(content)?;
+    println!("http://{}/", listener.local_addr()?);
     for stream in listener.incoming() {
-        if let Err(err) = respond(stream?, &root, &library) {
+        if let Err(err) = respond(stream?, &root, content, &mut library, &mut sources) {
             eprintln!("{err}");
         }
     }
@@ -127,10 +251,6 @@ fn bundle_excludes_author_data() {
 }
 
 #[test]
-fn workspace_is_an_embedded_preview_only() {
-    let (body, mime) = embedded("/api/v1/workspace").unwrap();
-    assert_eq!(mime, "application/json; charset=utf-8");
-    assert_eq!(body, WORKSPACE);
-    assert!(!body.contains("content/"));
-    assert!(asset("/api/v1/workspace").is_none());
+fn no_embedded_workspace() {
+    assert!(embedded("/api/v1/workspace").is_none());
 }

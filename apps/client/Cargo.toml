@@ -8,3 +8,17 @@ publish = false
 [dependencies]
 bevy = { workspace = true, features = ["multi_threaded"] }
 l2-scene.workspace = true
+
+serde_json = "=1.0.157"
+
+[[test]]
+name = "material_window"
+harness = false
+
+[[test]]
+name = "mask_window"
+harness = false
+
+[[test]]
+name = "scale_window"
+harness = false

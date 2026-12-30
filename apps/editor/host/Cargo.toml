@@ -6,7 +6,16 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+l2-motion={path="../../../crates/l2-motion"}
+l2-material = { path = "../../../crates/l2-material" }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 gltf = { version = "=1.4.1", default-features = false, features = ["utils"] }
 blake3 = "=1.8.9"
+l2-import = { path = "../../../crates/l2-import" }
+
+rusqlite = { version = "=0.44.0", features = ["bundled","functions"] }
+notify = "=9.0.1"
+png = "0.18"
+base64 = "=0.23.1"
+zstd = "=0.13.3"

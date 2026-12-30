@@ -1,0 +1,10 @@
+[package]
+name = "l2-material"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+flate2 = "=1.1.11"
+serde = { version = "=1.0.230", features = ["derive"] }

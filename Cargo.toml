@@ -1,6 +1,6 @@
 [workspace]
-members = ["apps/client", "apps/editor/host", "apps/editor/viewport", "crates/l2-scene"]
-default-members = ["apps/client"]
+members = ["crates/l2-effects", "crates/l2-motion", "apps/client", "apps/editor/host", "apps/editor/viewport", "crates/l2-scene", "crates/l2-import", "crates/l2-material"]
+default-members = ["crates/l2-effects", "apps/client"]
 resolver = "3"
 
 [workspace.package]
@@ -19,6 +19,22 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 [profile.dev]
 debug = 0
 incremental = false
+
+# Optimize import codecs in local editor builds without optimizing the entire host.
+[profile.dev.package.l2-import]
+opt-level = 2
+
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.dev.package.fdeflate]
+opt-level = 2
+
+[profile.dev.package.flate2]
+opt-level = 2
+
+[profile.dev.package.miniz_oxide]
+opt-level = 2
 
 [profile.web-dev]
 inherits = "dev"

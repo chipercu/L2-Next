@@ -1,5 +1,6 @@
 //! Read-only project discovery. The host never creates missing author data.
 pub mod library;
+pub mod sources;
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -45,3 +46,5 @@ mod tests {
         fs::remove_dir(root).unwrap();
     }
 }
+
+mod workers;

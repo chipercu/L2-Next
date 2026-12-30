@@ -1,7 +1,5 @@
 export const commands = {
-  rotate: "Повернуть +30°",
-  reset: "Сбросить куб",
-  color: "Сменить цвет",
+  sources:"Source settings", catalog:"Source Catalog",
   reload_css: "Обновить CSS",
   settings: "Настройки",
   layout: "Сбросить панели",
@@ -12,7 +10,8 @@ export type Action = keyof typeof commands;
 export const actions = Object.keys(commands) as Action[];
 export type Bindings = Record<Action, string>;
 export const defaults: Bindings = {
-  rotate: "", reset: "", color: "", reload_css: "F8", settings: "", layout: "", focus: "F2",
+  sources:"", catalog:"",
+  reload_css: "F8", settings: "", layout: "", focus: "F2",
 };
 
 const valid = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Super\+)?([A-Z0-9]|F[1-9]|F1[0-2])$/;
@@ -30,7 +29,6 @@ export function assigned(keys: Bindings, key: string) {
   return actions.find(id => key !== "" && keys[id] === key);
 }
 
-// Keep the v1 format so switching UI does not reset an existing workspace.
 export function encode(keys: Bindings) {
   return actions.map(id => id + "=" + keys[id] + "\n").join("");
 }
@@ -49,12 +47,7 @@ export function decode(data: string): Bindings | null {
     used.add(key);
     keys[id] = key;
   }
-  // Old v1 records contain the original five actions. Preserve a user's F2.
-  if (seen.size === 5 && !seen.has("layout") && !seen.has("focus")) {
-    if (used.has("F2")) keys.focus = "";
-    return keys;
-  }
-  return seen.size === actions.length ? keys : null;
+  return actions.every(id=>seen.has(id)||id==="sources"||id==="catalog") ? keys : null;
 }
 
 export function loadPreferences() {
@@ -63,14 +56,14 @@ export function loadPreferences() {
     const keys = saved === null ? defaults : decode(saved);
     const raw = localStorage.getItem("l2-next.appearance.v1") ?? "11";
     const appearance = /^[01]{2}$/.test(raw) ? raw : "11";
-    return { keys: keys ?? defaults, appearance,
+    return { keys: keys ?? defaults, appearance, compact: localStorage.getItem("l2-next.compact.v1") !== "0",
       warning: !keys || raw !== appearance ? "Повреждённые настройки сброшены." : "" };
   } catch {
-    return { keys: defaults, appearance: "11", warning: "Хранилище недоступно. Настройки действуют до перезагрузки." };
+    return { keys: defaults, compact: true, appearance: "11", warning: "Хранилище недоступно. Настройки действуют до перезагрузки." };
   }
 }
 
-export function save(group: "shortcuts" | "appearance", value: string) {
+export function save(group: "language" | "shortcuts" | "appearance" | "compact", value: string) {
   try {
     localStorage.setItem("l2-next." + group + ".v1", value);
     return "Настройки сохранены";

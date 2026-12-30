@@ -11,3 +11,10 @@ web-client = "build --locked --profile web-dev --target wasm32-unknown-unknown -
 cache-native = "clean --dry-run --profile dev"
 cache-web-host = "clean --dry-run --profile web-dev"
 cache-web = "clean --dry-run --profile web-dev --target-dir target/wasm32-unknown-unknown"
+
+# Editor-only iterations avoid building the native Bevy client and viewport.
+editor-check = "check --locked -p l2-editor -p l2-import --all-targets"
+editor-test = "test --locked -p l2-editor -p l2-import"
+editor-host = "build --locked -p l2-editor"
+web-editor-check = "check --locked --profile web-dev --target wasm32-unknown-unknown -p l2-editor-viewport"
+web-client-check = "check --locked --profile web-dev --target wasm32-unknown-unknown -p l2-client"

@@ -1,0 +1,9 @@
+[package]
+name = "l2-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+blake3 = "=1.8.9"

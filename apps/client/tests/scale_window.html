@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>L2 Next · Проверка WebGPU</title>
+<style>body{background:#111723;color:#bdeae1;font:16px system-ui;margin:10px}canvas{display:block;margin:auto}pre{white-space:pre-wrap}</style>
+<h3>Материалы L2 Next · WebGPU · Release</h3>
+<pre id="status">Запуск теста…</pre>
+<script type="module">
+import init from './scale.js';
+const status=document.getElementById("status");
+const rows=window.results=[];
+const errors=window.errors=[];
+const error=console.error;
+console.error=function(...args){
+ if(errors.length<12)errors.push(args.join(" ").slice(0,400));
+ error.apply(this,args)
+};
+const calls=[];
+let count=0,hidden=false;
+document.addEventListener("visibilitychange",()=>hidden||=document.hidden);
+function fail(e){status.textContent=String(e);window.failure=String(e)}
+window.addEventListener("unhandledrejection",e=>fail(e.reason));
+window.addEventListener("error",e=>fail(e.message));
+try{
+ if(!navigator.gpu)throw Error("WebGPU недоступен");
+ for(const name of ["draw","drawIndexed","drawIndirect","drawIndexedIndirect"]){
+   const p=GPURenderPassEncoder.prototype,original=p[name];
+   p[name]=function(...args){count++;return original.apply(this,args)};
+ }
+ const frame=()=>{calls.push(count);if(calls.length>60)calls.shift();count=0;requestAnimationFrame(frame)};
+ requestAnimationFrame(frame);
+ for(const key of ["log","info","debug"]){
+   const original=console[key];
+   console[key]=function(...args){
+     const match=args.join(" ").match(/SCALE (start|row|skip|done)([,a-z0-9.\-]*)/);
+     if(match){
+       const record=match[1]+match[2];
+       if(match[1]==="start"){hidden=document.hidden;calls.length=0}
+       const sorted=[...calls].sort((a,b)=>a-b);
+       const median=sorted[Math.floor(sorted.length/2)]||0;
+       rows.push([record,median,hidden,Date.now()]);
+       status.textContent=record+" · draw "+median+" · "+rows.filter(r=>/^(row|skip)/.test(r[0])).length+" / "+(end-start);
+       if(match[1]==="done"){window.finished=true;}
+     }
+     original.apply(this,args);
+   }
+ }
+ const params=new URLSearchParams(location.search);
+ const start=Number(params.get("start")??0);
+ const end=Number(params.get("end")??Math.min(144,start+6));
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=end||end>144||end-start>6)throw Error("Expected 0 <= start < end <= 144, up to 6 cases");
+ const wasm=await init();
+ wasm.scale_range(start,end);
+}catch(e){fail(e)}
+</script></html>
